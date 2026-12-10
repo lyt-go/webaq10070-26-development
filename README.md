@@ -70,3 +70,22 @@ npm run build
 - 状态流转由 `local-service.ts` 统一落盘，模块级字段校验和动作规则在
   `frontend/src/domain/<模块>.ts`，共享页面不写业务判断。
 - 想回到初始数据：清掉浏览器里 `build-trace-desk:entries` 这一项，或调用 `resetModule(模块)`。
+
+## 部署验证 → 镜像层缺项办理
+
+- 入口：`/deploy` 列表每行的「查看缺项」（`data-testid="view-gaps-<部署id>"`），
+  或页头「缺项办理台」/ 侧边栏「部署缺项办理」（`/deploy/gaps` 总览，
+  `/deploy/gaps/:deployId` 办理页 `src/views/DeployGapsView.vue`）。
+- 缺项是独立可追查对象，持久化在 `localStorage` 键 `build-trace-desk:layer-gaps`
+  （类型与种子见 `src/data/layer-gaps.ts`、`src/data/layer-gap-types.ts`）；
+  部署列表筛选与缺项页环境/检查结果草稿保存在 `build-trace-desk:deploy-workstate`
+  （`src/data/deploy-workstate.ts`），在缺项页与部署列表间往返后仍可继续处理。
+- 核对规则在 `src/domain/layer-gap.ts`：层摘要规范化后精确匹配，且发布版本归一化
+  （`v3.3.0` 与 `3.3.0` 视为同版）后一致才算本版证据。只有异版同摘要时结论为
+  `cross_release`（“保存过的镜像层信息不能用于本次核验”），缺项保持 `open`，
+  办结动作会被 `src/api/layer-gap-service.ts` 拒绝；本版材料到达后转为 `ready`，
+  核验者可「继续所选缺项」并办结。第一次判断写入 `firstJudgment` 后不可覆盖，
+  后续判断与事件追加在 `judgments` / `events` 中。
+- 懒加载：办理页路由与 `GapEvidencePanel` 均为异步组件；核对资源组装模块
+  `src/domain/layer-gap-evidence.ts` 只在展开某个缺项时由面板动态 `import()`
+  并执行 `loadGapEvidence(gap)`，未展开不加载。

@@ -9,6 +9,15 @@
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
+        <button
+          v-if="meta.key === 'deploy'"
+          class="btn"
+          data-testid="deploy-gap-desk"
+          type="button"
+          @click="openGapDesk()"
+        >
+          缺项办理台
+        </button>
         <button class="btn" data-testid="export-csv" type="button" @click="exportRows">
           导出CSV清单
         </button>
@@ -78,11 +87,39 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'deploy'"
+              class="link gap-entry"
+              type="button"
+              :data-testid="`view-gaps-${row.id}`"
+              :data-deploy-id="row.id"
+              :aria-label="`查看部署验证 ${row.id} 的镜像层缺项`"
+              @click="openGapDesk(row)"
+            >
+              查看缺项
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
           <td :colspan="meta.fields.length + 2" class="empty-state">
-            暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
+            <template v-if="meta.key === 'docker'">
+              <p class="empty-title">暂无匹配的镜像层记录</p>
+              <p class="empty-hint">
+                同一条“暂无数据”无法说明所选发布版本为什么没有层证据：相同摘要出现在其他发布版本时也不能替代本版证据。
+                可从部署验证进入「查看缺项」，展开缺项加载核对资源，区分“本版确实还没有记录”与“保存过的镜像层信息不能用于本次核验”。
+              </p>
+              <button
+                class="btn primary"
+                type="button"
+                data-testid="docker-empty-view-gaps"
+                @click="openGapDesk()"
+              >
+                前往部署验证查看缺项
+              </button>
+            </template>
+            <template v-else>
+              暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
+            </template>
           </td>
         </tr>
       </tbody>
@@ -112,7 +149,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   createEntry,
@@ -125,15 +163,30 @@ import {
   batchRollback,
 } from '@/api/local-service'
 import { listRows } from '@/data/local-store'
+import { loadDeployListFilters, saveDeployListFilters, takeDockerCreateDraft } from '@/data/deploy-workstate'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
+const router = useRouter()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
-const filters = ref<Record<string, string>>({})
-const filterFields = meta.fields.slice(0, 3)
+// 部署验证列表里已填好的环境 / 检查结果等筛选条件跨路由保留，返回列表时可继续处理。
+const filters = ref<Record<string, string>>(meta.key === 'deploy' ? loadDeployListFilters() : {})
+// 前三列作为常规检索字段；docker / deploy 新增的“发布版本”也提供检索入口，
+// 便于按所选发布版本核对为什么查不到层证据。
+const filterFields = computed(() => {
+  const base = meta.fields.slice(0, 3)
+  return meta.fields.includes('发布版本') ? [...base, '发布版本'] : base
+})
+watch(
+  filters,
+  (value) => {
+    if (meta.key === 'deploy') saveDeployListFilters({ ...value })
+  },
+  { deep: true },
+)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
@@ -236,6 +289,15 @@ function openCreate() {
   showCreate.value = true
 }
 
+// 从部署验证行进入该部署的缺项办理页；不传行时进入缺项办理总览。
+function openGapDesk(row?: EntryRow) {
+  if (row) {
+    void router.push({ name: 'deploy-gaps', params: { deployId: String(row.id) } })
+  } else {
+    void router.push({ name: 'deploy-gaps-index' })
+  }
+}
+
 async function submitCreate() {
   creating.value = true
   errorMessage.value = ''
@@ -276,5 +338,15 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  // 从缺项面板“补录本版材料”跳来镜像层页时，把摘要 / 发布版本预填进登记弹窗。
+  if (meta.key === 'docker') {
+    const draft = takeDockerCreateDraft()
+    if (draft && Object.values(draft).some((value) => String(value ?? '').trim() !== '')) {
+      createValues.value = { ...Object.fromEntries(meta.fields.map((field) => [field, ''])), ...draft }
+      showCreate.value = true
+    }
+  }
+  void reload()
+})
 </script>

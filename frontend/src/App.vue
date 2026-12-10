@@ -79,6 +79,7 @@ const navGroups: NavGroup[] = [
       { label: '构建监控', path: '/monitor' },
       { label: '审计日志', path: '/audit' },
       { label: '部署验证', path: '/deploy' },
+      { label: '部署缺项办理', path: '/deploy/gaps' },
     ],
   },
   {

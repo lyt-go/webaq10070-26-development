@@ -430,3 +430,34 @@ select { appearance: none; background-image: url("data:image/svg+xml,..."); back
 .build-trace-theme .stat-card { border-top-color: var(--accent); }
 .build-trace-theme .btn.primary { background: var(--accent); border-color: var(--accent); }
 /* --- end of global styles --- */
+
+/* ===== 部署验证 → 镜像层缺项办理 ===== */
+.gap-entry {
+  font-weight: 700;
+  white-space: nowrap;
+  color: #175849;
+}
+.gap-entry::before {
+  content: '◆ ';
+  font-size: 10px;
+  color: #ab6e29;
+}
+.empty-state .empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #344e40;
+  margin: 0 0 8px;
+}
+.empty-state .empty-hint {
+  max-width: 720px;
+  margin: 0 auto 14px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted, #50665e);
+}
+.empty-state .btn {
+  margin: 0 auto;
+}
+/* 缺项页内 badge-blue 复用全局徽章体系，补充可点击/计数场景 */
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.gaps-page .data-table .badge { margin: 1px 0; }
